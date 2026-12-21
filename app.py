@@ -316,12 +316,24 @@ def _detect_channel():
     return "chrome"
 
 def open_browser(p):
+    proxy_server = os.environ.get("PROXY_SERVER", "").strip()
+    proxy_user   = os.environ.get("PROXY_USER", "").strip()
+    proxy_pass   = os.environ.get("PROXY_PASS", "").strip()
+
+    proxy_arg = None
+    if proxy_server:
+        proxy_arg = {"server": proxy_server}
+        if proxy_user and proxy_pass:
+            proxy_arg["username"] = proxy_user
+            proxy_arg["password"] = proxy_pass
+        log(f"Using proxy: {proxy_server} (auth={'yes' if proxy_user else 'no'})")
+
     channel = _detect_channel()
     if USING_PATCHRIGHT and channel:
         try:
             browser = p.chromium.launch(channel=channel, headless=False,
-                                        args=['--disable-infobars'])
-            ctx = browser.new_context(viewport={'width': 1440, 'height': 900})
+                                        args=['--disable-infobars'], proxy=proxy_arg)
+            ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, proxy=proxy_arg)
             ctx.add_init_script("try { sessionStorage.setItem('__g4f_adblock','1'); } catch(e) {}")
             log(f"Launching stealth browser (patchright + {channel})")
             return browser, ctx.new_page()
@@ -329,8 +341,9 @@ def open_browser(p):
             log(f"patchright launch failed: {e}")
     log("Using bundled chromium")
     browser = p.chromium.launch(headless=False,
-        args=['--no-sandbox', '--disable-blink-features=AutomationControlled', '--disable-infobars'])
-    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, user_agent=DEFAULT_UA)
+        args=['--no-sandbox', '--disable-blink-features=AutomationControlled', '--disable-infobars'],
+        proxy=proxy_arg)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, user_agent=DEFAULT_UA, proxy=proxy_arg)
     page = ctx.new_page()
     page.add_init_script("try { Object.defineProperty(navigator,'webdriver',{get:()=>undefined}); } catch(e) {}")
     return browser, page
